@@ -1,0 +1,101 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fintrack-postgres
+    environment:
+      POSTGRES_DB: fintrack
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d fintrack']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: fintrack-redis
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ai-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fintrack-ai-service
+    command: ['/usr/local/bin/ai-service']
+    environment:
+      AI_SERVICE_PORT: 8081
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+    expose:
+      - '8081'
+
+  api-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fintrack-api-service
+    command: ['/usr/local/bin/api-service']
+    environment:
+      PORT: 8080
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/fintrack?sslmode=disable
+      REDIS_ADDR: redis:6379
+      REDIS_DB: 0
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-prod}
+      JWT_TTL_HOURS: 72
+      AI_SERVICE_URL: http://ai-service:8081
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      TELEGRAM_POLL_TIMEOUT: 30
+    ports:
+      - '8080:8080'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+
+  telegram-bot:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fintrack-telegram-bot
+    command: ['/usr/local/bin/telegram-bot']
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/fintrack?sslmode=disable
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_POLL_TIMEOUT: 30
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+    container_name: fintrack-frontend
+    ports:
+      - '5173:80'
+    depends_on:
+      - api-service
+
+volumes:
+  postgres_data:
