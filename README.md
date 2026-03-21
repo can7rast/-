@@ -94,7 +94,7 @@ docker compose up --build
 
 ## Переменные окружения
 
-Основные переменные (корень `.env`):
+Основные переменные:
 
 - `JWT_SECRET` — секрет JWT
 - `OPENAI_API_KEY` — ключ OpenAI (опционально)
@@ -116,14 +116,6 @@ docker compose up --build
 - `GET /api/v1/transactions`
 - `PUT /api/v1/transactions/{id}`
 - `DELETE /api/v1/transactions/{id}`
-
-Поля операции:
-- `type`: `income | expense`
-- `category`
-- `amount`
-- `description`
-- `transaction_date`
-- `source` (`web`, `telegram`)
 
 ### 3) Бюджеты
 
@@ -202,15 +194,3 @@ cd frontend
 npm install
 npm run dev
 ```
-
-## Идеи для развития
-
-- OCR-пайплайн для чеков (Tesseract/Cloud Vision) + валидация сумм;
-- автоматические recurring-операции;
-- push-уведомления о превышении бюджета;
-- роли и семейные аккаунты;
-- экспорт в CSV/PDF.
-
----
-
-Проект ориентирован на учебный MVP, но структура заложена так, чтобы можно было масштабировать дальше как микросервисную систему.
